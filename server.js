@@ -1,5 +1,4 @@
 require("dotenv").config();
-console.log("SESSION_SECRET carregada:", Boolean(process.env.SESSION_SECRET));
 
 const exp = require("express");
 const path = require("path");
@@ -20,6 +19,7 @@ const newSession = path.join(__dirname, "dados", "sessoes");
 
 fs.mkdirSync(newSession, {recursive: true});
 
+app.use(exp.json({ limit: "5mb"})); // envia os dados do formulário de cadastro para o json
 
 app.use(session({
     store: new FileStore({
@@ -34,13 +34,12 @@ function exigirLogin(req, res, next) {
     if (!req.session.usuario) {
         return res.status(401).json({
             autenticado: false,
-            msg: "Faça login."
+            msg: "Sua sessão expirou. Faça login novamente."
         });
     }
 
     next();
 };
-app.use(exp.json({ limit: "5mb"})); // envia os dados do formulário de cadastro para o json
 
 app.use("/api/produtos", rotaPro(exigirLogin));
 app.use("/api/cardapios", rotaCard(exigirLogin));
@@ -82,21 +81,6 @@ app.post("/cadastro", async (req, res) => {
             senha: await bcrypt.hash(senha, 12)
         };
 
-        // const usuario = funcoes.readUser();
-
-        // const userExist = usuario.find(
-        //     user => user.email.toLowerCase() === newEmail
-        // );
-
-        // if (userExist) {
-        //     return res.status(409).json({
-        //         msg: "Email já cadastrado."
-        //     });
-        // }
-
-
-        // usuario.push(newUser);
-        // funcoes.saveUsers(usuario);
 
         await pool.query( //Coloca os atributos dentro da tabela
             `INSERT INTO usuarios (id, nome, email, senha)
@@ -145,11 +129,7 @@ app.post("/login", async (req, res) => {
         }
 
         const checkEmail = email.trim().toLowerCase();
-        // const usuario = funcoes.readUser();
 
-        // const userExist = usuario.find(
-        //     user => user.email.toLowerCase() === checkEmail
-        // );
 
         const result = await pool.query(
             "SELECT * FROM usuarios WHERE email = $1",
@@ -189,11 +169,11 @@ app.post("/login", async (req, res) => {
                     error: "Erro ao iniciar sessão."
                 });
             }
-        })
-
-        return res.status(200).json({
-            msg: "Usuário logado!",
-            usuario: req.session.usuario
+            
+            return res.status(200).json({
+                msg: "Usuário logado!",
+                usuario: req.session.usuario
+            });
         });
 
 
@@ -224,6 +204,10 @@ app.get("/calcnix.html", exigirLogin, (req, res) => {
     res.sendFile(path.join(__dirname, "calcnix.html"));
 });
 
-app.listen(3000, () => {
-    console.log("Servidor iniciado!");
-}); // inicia o servidor
+if (require.main === module) {
+    app.listen(3000, () => {
+        console.log("Servidor iniciado!");
+    });
+}
+
+module.exports = app;

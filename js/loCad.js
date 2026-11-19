@@ -19,12 +19,26 @@ document.getElementById("cadastro").addEventListener("click", async () => {
 
         const resultado = await resposta.json();
 
-        if (resposta.ok) {
-            alert("Cadastro realizado com sucesso!");
+        if (resposta.ok) {  
+            const msg = document.createElement("div");
+            msg.textContent = "Usuário cadastrado com sucesso!";
+            msg.classList.add("mens-sucesso");
 
+            document.body.appendChild(msg);
+
+        
             document.getElementById("cadNome").value = "";
             document.getElementById("cadEmail").value = "";
             document.getElementById("cadSenha").value = "";
+            
+            document.getElementById("cadBox").classList.add("hide");
+            document.getElementById("loginBox").classList.remove("hide");    
+        
+
+            setTimeout(() =>{
+                msg.remove();
+            }, 1000);
+            
     
         } else {
             alert(resultado.msg || resultado.erro || resultado.error || 
@@ -33,7 +47,7 @@ document.getElementById("cadastro").addEventListener("click", async () => {
 
     
     } catch (erro) {
-        console.error("Errroou", erro);
+        console.error("Erro", erro);
         alert("Erro ao conectar com o servidor.");
     }
 });

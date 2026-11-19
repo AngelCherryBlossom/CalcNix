@@ -44,8 +44,24 @@ function addPrato(prato) {
         currency: "BRL"
     });
 
+    const btnDel = document.createElement("button");
+    btnDel.textContent = "Excluir";
+    btnDel.classList.add("btn-ex");
+
+    btnDel.addEventListener("click", evento => {
+        evento.stopPropagation();
+        
+        pratChoosen = pratChoosen.filter(receita => 
+            receita.id !== prato.id
+        );
+        item.remove();
+
+        exibePratos(findPratos.value);
+    });
+
     item.appendChild(nome);
     item.appendChild(valor);
+    item.appendChild(btnDel);
 
     areaCh.appendChild(item);
 }
@@ -90,9 +106,20 @@ bCriar.addEventListener("click", async () => {
             return;
         }
 
-        alert("Cardápio criado com sucesso!");
+        console.log("Cardápio criado com sucesso!");
 
         await carregarCardapios();
+        
+        const msg = document.createElement("div");
+        msg.textContent = "Cardápio criado com sucesso!";
+        msg.classList.add("mens-sucesso");
+
+        document.body.appendChild(msg);   
+        
+        setTimeout(() =>{
+            msg.remove();
+        }, 700);
+
         cleanCard();
 
     } catch (erro) {
@@ -122,8 +149,18 @@ function exibeCard(cardapios) {
             const linha = document.createElement("div");
             linha.classList.add("cardapio-prato");
 
-            const nomePrato = document.createElement("span");
-            nomePrato.textContent = prato.nome;
+            const nomePrato = document.createElement("div");
+            nomePrato.textContent = prato.nome + ": ";
+            nomePrato.classList.add("pratoCard-nome");
+
+            const infoPrato = document.createElement("div");
+            infoPrato.classList.add("info-Prato");
+
+            const porcoesPrato = document.createElement("span");
+            porcoesPrato.textContent = prato.porcoes + " porções";
+
+            const caloriasPrato = document.createElement("span");
+            caloriasPrato.textContent = prato.calorias + " kCal";
 
             const valorPrato = document.createElement("span");
             valorPrato.textContent = Number(prato.valorFinal).toLocaleString(
@@ -134,14 +171,27 @@ function exibeCard(cardapios) {
                 }
             );
 
-            linha.appendChild(nomePrato);
+            infoPrato.appendChild(nomePrato);
+            infoPrato.appendChild(caloriasPrato);
+            infoPrato.appendChild(porcoesPrato);
+
+            linha.appendChild(infoPrato);
             linha.appendChild(valorPrato);
 
             lista.appendChild(linha);
         });
 
+        const deleB = document.createElement("button");
+        deleB.classList.add("btn-exc")
+        deleB.textContent = "Excluir";
+
+        deleB.addEventListener("click", () => {
+            excluirCard(cardapio.id);
+        });
+
         item.appendChild(nome);
         item.appendChild(lista);
+        item.appendChild(deleB);
 
         pnnCardapios.appendChild(item);
     });
@@ -163,6 +213,35 @@ async function carregarCardapios() {
 
     } catch (erro) {
         console.error("Erro ao carregar cardápios:", erro);
+    }
+}
+
+async function excluirCard(id) {
+    const confirmar = window.confirm("Deseja excluir esse Cardápio?");
+
+    if (!confirmar) {
+        return;
+    }
+
+    try {
+        const resposta = await fetch(`/api/cardapios/${id}`, {
+            method: "DELETE",
+            credentials: "include"
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Não foi possível excluir o cardápio.");
+        }
+
+        alert("Cardápio excluído com sucesso!");
+
+        await carregarCardapios();
+
+    } catch (erro) {
+        console.error("Erro ao excluir cardápio:", erro);
+        alert(erro.message);
     }
 }
 

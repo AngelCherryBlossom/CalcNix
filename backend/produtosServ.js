@@ -1,23 +1,21 @@
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
 const crypto = require("crypto");
-const funcoes = require("../js/funcoes");
 const pool = require("../db");
+
+function formatName(nome) {
+    return nome
+        .trim()
+        .toLocaleLowerCase("pt-BR")
+        .replace(/(^|[\s-])(\p{L})/gu, (match, separador, letra) =>
+            separador + letra.toLocaleUpperCase("pt-BR")
+        );
+}
 
 module.exports = function (exigirLogin) {
     const router = express.Router();
 
-    // const pathProduct = path.join(__dirname, "..", "dados", "produtos.json");
-
     router.get("/", exigirLogin, async (req, res) => {
-        // const prod = funcoes.readPro();
-
-        // const myPro = prod.filter(
-        //     prod => prod.usuarioId === req.session.usuario.id
-        // );
         try {
-            
             const result = await pool.query(
                 `SELECT
                     id, 
@@ -67,7 +65,8 @@ module.exports = function (exigirLogin) {
                 caloria === null ||
                 caloria === undefined ||
                 !Number.isFinite(Number(caloria)) ||
-                Number(caloria) < 0
+                Number(caloria) < 0 ||
+                image === "" || image === null
             ) {
                 return res.status(400).json({
                     erro: "Preencha todos os campos."
@@ -77,7 +76,7 @@ module.exports = function (exigirLogin) {
             const newProd = {
                 id: crypto.randomUUID(),
                 usuarioId: req.session.usuario.id,
-                nome: nome.trim(),
+                nome: formatName(nome),
                 peso: peso.trim(),
                 custo: Number(custo),
                 caloria: Number(caloria),
@@ -100,14 +99,45 @@ module.exports = function (exigirLogin) {
             );
     
             res.status(201).json({
-                msg: "Produto cadastrado!",
+                // console("Produto cadastrado!"),
                 produtos: newProd
             });
+
         } catch (error) {
             console.error("Erro ao cadastrar produto:", error);
 
             return res.status(500).json({
                 erro: "Erro ao cadastrar produto."
+            });
+        }
+    });
+
+    router.delete("/:id", exigirLogin, async (req, res) => {
+        try {
+            const { id } = req.params;
+
+            const result = await pool.query(
+                `DELETE FROM produtos
+                WHERE id = $1 AND usuario_id = $2
+                RETURNING id`,
+                [id, req.session.usuario.id]
+            );
+
+            if (result.rowCount === 0) {
+                return res.status(404).json({
+                    erro: "Produto não encontrado"
+                });
+            }
+
+            res.status(200).json({
+                msg: "Produto excluído."
+            });
+
+        } catch (error) {
+            console.error("Erro ao excluir produto:", error);
+
+            res.status(500).json({
+                erro: "Não foi possível excluir o produto."
             });
         }
     });
