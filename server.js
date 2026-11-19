@@ -3,31 +3,36 @@ require("dotenv").config();
 const exp = require("express");
 const path = require("path");
 const session = require("express-session");
-const fs = require("fs");
-const FileStore = require("session-file-store")(session);
-const funcoes = require("./js/funcoes");
+const PgSession = require("connect-pg-simple")(session);
 const pool = require("./db");
+const bcrypt = require("bcrypt");
+const funcoes = require("./js/funcoes");
 const rotaPro = require("./backend/produtosServ");
 const rotaCard = require("./backend/cardapiosServ");
 const rotaCalc = require("./backend/calculadoraServ");
 
 const app = exp();
 
-const bcrypt = require("bcrypt");
-
-const newSession = path.join(__dirname, "dados", "sessoes");
-
-fs.mkdirSync(newSession, {recursive: true});
 
 app.use(exp.json({ limit: "5mb"})); // envia os dados do formulário de cadastro para o json
 
+app.set("trust proxy", 1);
+
 app.use(session({
-    store: new FileStore({
-        path: newSession
+    store: new PgSession({
+        pool: pool, 
+        tableName: "session",
+        createTableIfMissing: true
     }),
     secret: process.env.SESSION_SECRET,
     resave: false,
-    saveUninitialized: false
+    saveUninitialized: false,
+    cookie: {
+        secure: process.env.NODE_ENV === "production",
+        httpOnly: true,
+        sameSite: "lax",
+        maxAge: 24 * 60 * 60 * 1000
+    }
 }));
 
 function exigirLogin(req, res, next) {
@@ -45,9 +50,10 @@ app.use("/api/produtos", rotaPro(exigirLogin));
 app.use("/api/cardapios", rotaCard(exigirLogin));
 app.use("/api/pratos", rotaCalc(exigirLogin));
 
-app.use("/styles", exp.static(path.join(__dirname, "styles")));
-app.use("/js", exp.static(path.join(__dirname, "js")));
-app.use("/assets", exp.static(path.join(__dirname, "assets")));
+// app.use("/styles", exp.static(path.join(__dirname, "styles")));
+// app.use("/js", exp.static(path.join(__dirname, "js")));
+// app.use("/assets", exp.static(path.join(__dirname, "assets")));
+app.use(exp.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "index.html"));
