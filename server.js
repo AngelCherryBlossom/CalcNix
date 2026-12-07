@@ -1,11 +1,11 @@
 require("dotenv").config();
-console.log("SESSION_SECRET carregada:", Boolean(process.env.SESSION_SECRET));
 
 const exp = require("express");
 const path = require("path");
 const session = require("express-session");
-const fs = require("fs");
-const FileStore = require("session-file-store")(session);
+const PgSession = require("connect-pg-simple")(session);
+const pool = require("./db");
+const bcrypt = require("bcrypt");
 const funcoes = require("./js/funcoes");
 const rotaPro = require("./backend/produtosServ");
 const rotaCard = require("./backend/cardapiosServ");
@@ -13,41 +13,47 @@ const rotaCalc = require("./backend/calculadoraServ");
 
 const app = exp();
 
-const bcrypt = require("bcrypt");
 
-const newSession = path.join(__dirname, "dados", "sessoes");
+app.use(exp.json({ limit: "5mb"})); // envia os dados do formulário de cadastro para o json
 
-fs.mkdirSync(newSession, {recursive: true});
-
+app.set("trust proxy", 1);
 
 app.use(session({
-    store: new FileStore({
-        path: newSession
+    store: new PgSession({
+        pool: pool, 
+        tableName: "session",
+        createTableIfMissing: true
     }),
     secret: process.env.SESSION_SECRET,
     resave: false,
-    saveUninitialized: false
+    saveUninitialized: false,
+    cookie: {
+        secure: process.env.NODE_ENV === "production",
+        httpOnly: true,
+        sameSite: "lax",
+        maxAge: 24 * 60 * 60 * 1000
+    }
 }));
 
 function exigirLogin(req, res, next) {
     if (!req.session.usuario) {
         return res.status(401).json({
             autenticado: false,
-            msg: "Faça login."
+            msg: "Sua sessão expirou. Faça login novamente."
         });
     }
 
     next();
 };
-app.use(exp.json({ limit: "5mb"})); // envia os dados do formulário de cadastro para o json
 
 app.use("/api/produtos", rotaPro(exigirLogin));
 app.use("/api/cardapios", rotaCard(exigirLogin));
 app.use("/api/pratos", rotaCalc(exigirLogin));
 
-app.use("/styles", exp.static(path.join(__dirname, "styles")));
-app.use("/js", exp.static(path.join(__dirname, "js")));
-app.use("/assets", exp.static(path.join(__dirname, "assets")));
+// app.use("/styles", exp.static(path.join(__dirname, "styles")));
+// app.use("/js", exp.static(path.join(__dirname, "js")));
+// app.use("/assets", exp.static(path.join(__dirname, "assets")));
+app.use(exp.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "index.html"));
@@ -74,18 +80,6 @@ app.post("/cadastro", async (req, res) => {
         const newNome = nome.trim();
         const newEmail = email.trim().toLowerCase();
 
-        const usuario = funcoes.readUser();
-
-        const userExist = usuario.find(
-            user => user.email.toLowerCase() === newEmail
-        );
-
-        if (userExist) {
-            return res.status(409).json({
-                msg: "Email já cadastrado."
-            });
-        }
-
         const newUser = {
             id: require("crypto").randomUUID(),
             nome: newNome,
@@ -93,15 +87,30 @@ app.post("/cadastro", async (req, res) => {
             senha: await bcrypt.hash(senha, 12)
         };
 
-        usuario.push(newUser);
-        funcoes.saveUsers(usuario);
+
+        await pool.query( //Coloca os atributos dentro da tabela
+            `INSERT INTO usuarios (id, nome, email, senha)
+            VALUES ($1, $2, $3, $4)`, 
+            [
+                newUser.id,
+                newUser.nome,
+                newUser.email,
+                newUser.senha
+            ]
+        );
 
         return res.status(201).json({
             msg: "Cadastro"
         });
 
     } catch (error) {
-        console.error("Errouu", error);
+        if (error.code === "23505") {
+            return res.status(409).json({
+                msg: "Email já cadastrado."
+            });
+        }
+
+        console.error("Erro", error);
 
         return res.status(500).json({
             error: "Sem conclusão."
@@ -126,11 +135,14 @@ app.post("/login", async (req, res) => {
         }
 
         const checkEmail = email.trim().toLowerCase();
-        const usuario = funcoes.readUser();
 
-        const userExist = usuario.find(
-            user => user.email.toLowerCase() === checkEmail
+
+        const result = await pool.query(
+            "SELECT * FROM usuarios WHERE email = $1",
+            [checkEmail]
         );
+
+        const userExist = result.rows[0];
 
         if (!userExist) {
             return res.status(401).json({
@@ -163,11 +175,11 @@ app.post("/login", async (req, res) => {
                     error: "Erro ao iniciar sessão."
                 });
             }
-        })
-
-        return res.status(200).json({
-            msg: "Usuário logado!",
-            usuario: req.session.usuario
+            
+            return res.status(200).json({
+                msg: "Usuário logado!",
+                usuario: req.session.usuario
+            });
         });
 
 
@@ -198,6 +210,10 @@ app.get("/calcnix.html", exigirLogin, (req, res) => {
     res.sendFile(path.join(__dirname, "calcnix.html"));
 });
 
-app.listen(3000, () => {
-    console.log("Servidor iniciado!");
-}); // inicia o servidor
+if (require.main === module) {
+    app.listen(3000, () => {
+        console.log("Servidor iniciado!");
+    });
+}
+
+module.exports = app;

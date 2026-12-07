@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="/styles/calcNix.css">
     <title>CalcNix</title>
+    <link rel="icon" href="/assets/iconCalcNix.png" type="image/png">
+    <!-- <img src="/assets/calcNixIcon.jpeg" alt="iconCalcNix"> -->
 </head>
 <body>
+    <p id="mensSessao" hidden></p>
     <header class="menuBar">
         <div class="icon">
-            <img src="#" alt="Ícone CalcNix">
+            <img src="/assets/icone-2.png" alt="Ícone CalcNix">
         </div>
         <div class="naveg">
             <input type="radio" name="abas" id="tabAlimentos" checked>
@@ -47,6 +50,7 @@
                 <label class="inputFoto">
                     <input type="file" name="fotoAlimento" accept="image/*">
                     <div class="iconeMais">+</div>
+                    <img class="preview" alt="Alimento escolhido">
                 </label>
                 <p>Nome do Alimento</p>
                 <input type="text" name="nomAlimento" placeholder="Ex: Arroz Integral" id="nomeAlimento">
@@ -73,11 +77,18 @@
                 <div class="placeAlimentos">
                     <template id="modelProd">
                         <div class="produto-item">
-                            <img class="produto-imagem" alt="Imagem do alimento" hidden>
-                            <h3 class="produto-nome"></h3>
-                            <p class="produto-peso"></p>
-                            <p class="produto-custo"></p>
-                            <p class="produto-caloria"></p>
+                            <div class="info">
+                                <img class="produto-imagem" alt="Imagem do alimento" hidden>
+                                <div id="info2">
+                                    <h3 class="produto-nome"></h3>
+                                    <p class="produto-peso"></p>
+                                    <p class="produto-caloria"></p>
+                                </div>
+                            </div>
+                            <div class="excl">
+                                <p class="produto-custo"></p>
+                                <button class="btn-ex" id="deleteI">Excluir</button>
+                            </div>
                         </div>
                     </template>
                 </div>
@@ -142,7 +153,6 @@
         <div class="pageCardapios pageHidden">
 
             <div class="pannel">
-
                 <div class="titulo">
                     <h2>Buscar Pratos</h2>
                 </div>
@@ -233,11 +243,11 @@
         }
     </script>
    <script src="/js/produtos.js"></script>
-    <script src="/js/inflacao.js"></script>
-    <script src="/js/pratos.js"></script>
-    <script src="/js/listaProd.js"></script>
-    <script src="/js/calcular.js"></script>
-    <script src="/js/cardapios.js"></script>
-    <script src="/js/listaPratos.js"></script>
+    <script src="/js/calculator/inflacao.js"></script>
+    <script src="/js/calculator/pratos.js"></script>
+    <script src="/js/calculator/listaProd.js"></script>
+    <script src="/js/calculator/calcular.js"></script>
+    <script src="/js/cardapios/cardapios.js"></script>
+    <script src="/js/cardapios/listaPratos.js"></script>
 </body>
 </html>

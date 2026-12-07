@@ -32,6 +32,9 @@ function addAlimento(produto) {
     const item = document.createElement("div");
     item.classList.add("ingrediente-escolhido");
 
+    const btns = document.createElement("div");
+    btns.classList.add("botoes-choosed");
+
     const nome = document.createElement("span");
     nome.textContent = produto.nome;
 
@@ -55,6 +58,22 @@ function addAlimento(produto) {
     btnMa.type = "button";
     btnMa.classList.add("btn-more");
 
+    const delB = document.createElement("button");
+    delB.textContent = "Excluir";
+    delB.type = "button";
+    delB.classList.add("btn-ex");
+
+    delB.addEventListener("click", evento => {
+        evento.stopPropagation();
+        
+        aliChoosen = aliChoosen.filter(alimento => 
+            alimento.id !== produto.id
+        );
+        item.remove();
+
+        showLista(btnBusca.value);
+    });
+
     inputPe.addEventListener("input", () => {
         produto.pesoGramas = Number(inputPe.value);
     });
@@ -72,15 +91,19 @@ function addAlimento(produto) {
 
         inputPe.value = produto.pesoGramas;
     });
+    
+    btns.appendChild(btnMe);
+    btns.appendChild(inputPe);
+    btns.appendChild(uni);
+    btns.appendChild(btnMa);
+    btns.appendChild(delB);
 
     item.appendChild(nome);
-    item.appendChild(btnMe);
-    item.appendChild(inputPe);
-    item.appendChild(uni);
-    item.appendChild(btnMa);
+    item.appendChild(btns);
 
     areaChoosen.appendChild(item);
 }
+
 
 // Limpar a calculadora
 function cleanCalc() {
@@ -125,20 +148,42 @@ btnCalcul.addEventListener("click", async () => {
         return;
     }
 
-    const custVar = await calcCusto(aliChoosen);
+    const pesoInv = aliChoosen.some(alimento =>
+        !Number.isFinite(Number(alimento.pesoGramas)) ||
+        Number(alimento.pesoGramas) <= 0
+    );
 
-    const result = calcLucro(custVar, custoF, lucro);
+    if (pesoInv) {
+        alert("Todos os ingredientes precisam ter um peso maior que 0")
+    }
+
+    const custVar = await calcCusto(aliChoosen);
+    const calorias = calcCalorias(aliChoosen);
+
+    await inflaCarre;
+
+    if (percentInfla === null || !Number.isFinite(percentInfla)) {
+        alert("Não foi possível consultar o INPC. Tente novamente.");
+        return;
+    }
+
+    const custoTaxa = custoF * (1 + percentInfla / 100);
+
+    const result = calcLucro(custVar, lucro);
 
     const pontoEqui = pontoEquilibrio(
-        result.custoFixo,
+        custoF,
         result.custoVar,
+        result.custoServ,
         result.valorPra
     );
 
     if (pontoEqui === null) {
         return;
     }
-
+    
+    const mediaD = pontoEqui / 30;
+    
     console.log(`Ponto de equilíbrio: ${pontoEqui} unidades`);
 
     // Exibir o resultado do prato
@@ -147,8 +192,10 @@ btnCalcul.addEventListener("click", async () => {
 
     document.getElementById("nomePratoRe").textContent = nome;
 
+
     document.getElementById("pontEq").textContent =
-        `Ponto de equilíbrio: ${pontoEqui}`;
+        `Ponto de equilíbrio: ${pontoEqui} pratos | ` + 
+        `Média de vendas diárias: ${mediaD.toFixed(2).replace(".", ",")} pratos`;
 
     document.getElementById("resultado").style.display = "block";
 
@@ -158,6 +205,7 @@ btnCalcul.addEventListener("click", async () => {
         porcoes: porcoes,
         lucro: lucro,
         alimentos: aliChoosen,
+        calorias: calorias,
         valorFinal: result.valorPra
     };
 
@@ -177,7 +225,17 @@ btnCalcul.addEventListener("click", async () => {
             throw new Error(dados.erro || "Erro ao salvar o prato.");
         }
 
-        alert("Prato cadastrado com sucesso!");
+        console.log("Prato cadastrado com sucesso!");
+
+        const msg = document.createElement("div");
+        msg.textContent = "Prato cadastrado com sucesso!";
+        msg.classList.add("mens-sucesso");
+
+        document.body.appendChild(msg);   
+        
+        setTimeout(() =>{
+            msg.remove();
+        }, 700);
 
         cleanCalc();
 

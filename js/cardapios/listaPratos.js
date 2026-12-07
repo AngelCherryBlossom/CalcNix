@@ -69,6 +69,9 @@ function exibePratos(buscaPratos = "") {
     pratFiltr.forEach(prato => {
         const item = document.createElement("li");
 
+        const prat = document.createElement("div");
+        prat.classList.add("valor-Add");
+
         const nome = document.createElement("span");
         nome.textContent = prato.nome;
 
@@ -84,17 +87,18 @@ function exibePratos(buscaPratos = "") {
         const btnAddPra = document.createElement("button");
         btnAddPra.textContent = "Adicionar";
         btnAddPra.type = "button";
-        btnAddPra.classList.add("btn-addPra");
+        btnAddPra.classList.add("btn-add");
 
         btnAddPra.addEventListener("click", evento => {
             evento.stopPropagation();
             selectPrato(prato);
             exibePratos(btnAddPra.value);
         });
+        prat.appendChild(valor);
+        prat.appendChild(btnAddPra);
 
         item.appendChild(nome);
-        item.appendChild(valor);
-        item.appendChild(btnAddPra);
+        item.appendChild(prat);
 
         listaPratos.appendChild(item);
     });
