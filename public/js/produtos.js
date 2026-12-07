@@ -33,8 +33,8 @@ cadastrarBtn.addEventListener("click", async () => {
     const caloria = cCaloria.value;
     const arquivo = cImage.files[0];
 
-    if (!nome || !peso || custo === "" || caloria === "" || !arquivo) {
-        alert("Preencha todos os campos.")
+    if (!nome || !peso || custo === "") {
+        alert("Preencha os campos nome, peso e custo.")
         return;
     }
 
@@ -116,7 +116,7 @@ function exibePro(produtos) {
         copia.querySelector(".produto-nome").textContent = produto.nome;
         copia.querySelector(".produto-peso").textContent = `Peso: ${produto.peso}`;
         copia.querySelector(".produto-custo").textContent = `Custo: R$ ${Number(produto.custo).toFixed(2)}`;
-        copia.querySelector(".produto-caloria").textContent = `Caloria: ${Number(produto.caloria)}`;
+        copia.querySelector(".produto-caloria").textContent = `Calorias: ${Number(produto.caloria)}`;
         const img = copia.querySelector(".produto-imagem");
 
         const delBtn = copia.querySelector("#deleteI");

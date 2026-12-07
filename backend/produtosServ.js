@@ -61,12 +61,7 @@ module.exports = function (exigirLogin) {
                 custo === undefined ||
                 !Number.isFinite(Number(custo)) ||
                 Number(custo) < 0 || 
-                caloria === "" ||
-                caloria === null ||
-                caloria === undefined ||
-                !Number.isFinite(Number(caloria)) ||
-                Number(caloria) < 0 ||
-                image === "" || image === null
+                !Number.isFinite(Number(caloria))
             ) {
                 return res.status(400).json({
                     erro: "Preencha todos os campos."

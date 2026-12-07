@@ -1,3 +1,4 @@
+
 const pool = require("../db");
 const express = require("express");
 const crypto = require("crypto");
@@ -14,6 +15,7 @@ function formatName(nome) {
 module.exports = function (exigirLogin) {
     const router = express.Router();
 
+    // Buscar cardápios
     router.get("/", exigirLogin, async (req, res) => {
         try {
             const result = await pool.query(
@@ -37,11 +39,13 @@ module.exports = function (exigirLogin) {
         }
     });
 
+    // Criar cardápio
     router.post("/", exigirLogin, async (req, res) => {
         try {
             const { nome, pratos } = req.body;
 
-            if (typeof nome !== "string" ||
+            if (
+                typeof nome !== "string" ||
                 !nome.trim()
             ) {
                 return res.status(400).json({
@@ -77,24 +81,86 @@ module.exports = function (exigirLogin) {
                     newCard.usuarioId,
                     newCard.nome,
                     JSON.stringify(newCard.pratos)
-
                 ]
             );
 
             res.status(201).json({
-                // msg: "Cardápio cadastrado!",
                 cardapios: newCard
             });
-            
+
         } catch (error) {
             console.error("Erro ao registrar cardápio:", error);
+
             res.status(500).json({
                 erro: "Não foi possível cadastra o cardápio."
             });
         }
-
     });
 
+    // Editar cardápio
+    router.put("/:id", exigirLogin, async (req, res) => {
+        try {
+            const { id } = req.params;
+            const { nome, pratos } = req.body;
+
+            if (
+                typeof nome !== "string" ||
+                !nome.trim()
+            ) {
+                return res.status(400).json({
+                    erro: "Preencha todos os dados corretamente."
+                });
+            }
+
+            if (!Array.isArray(pratos) || pratos.length === 0) {
+                return res.status(400).json({
+                    erro: "Adicione ao menos um prato."
+                });
+            }
+
+            const pratosFormatados = pratos.map(prato => ({
+                id: prato.id,
+                nome: prato.nome,
+                porcoes: prato.porcoes,
+                calorias: prato.calorias,
+                valorFinal: Number(prato.valorFinal)
+            }));
+
+            const result = await pool.query(
+                `UPDATE cardapios
+                SET nome = $1,
+                    pratos = $2
+                WHERE id = $3 AND usuario_id = $4
+                RETURNING id, usuario_id AS "usuarioId", nome, pratos`,
+                [
+                    formatName(nome),
+                    JSON.stringify(pratosFormatados),
+                    id,
+                    req.session.usuario.id
+                ]
+            );
+
+            if (result.rowCount === 0) {
+                return res.status(404).json({
+                    erro: "Cardápio não encontrado."
+                });
+            }
+
+            res.status(200).json({
+                msg: "Cardápio atualizado com sucesso.",
+                cardapios: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Erro ao atualizar cardápio:", error);
+
+            res.status(500).json({
+                erro: "Não foi possível atualizar o cardápio."
+            });
+        }
+    });
+
+    // Excluir cardápio
     router.delete("/:id", exigirLogin, async (req, res) => {
         try {
             const { id } = req.params;
@@ -108,7 +174,7 @@ module.exports = function (exigirLogin) {
 
             if (result.rowCount === 0) {
                 return res.status(404).json({
-                   erro: "Cardápio não encontrado."
+                    erro: "Cardápio não encontrado."
                 });
             }
 

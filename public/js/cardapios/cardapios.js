@@ -1,8 +1,11 @@
+
 const areaCh = document.querySelector(".selectPrato");
 const bCriar = document.getElementById("criarCardapio");
 const pnnCardapios = document.getElementById("pannelCardapio");
+const campoNomeCard = document.getElementById("nomeCardapio");
 
 let pratChoosen = [];
+let cardapioEditar = null;
 
 function normalTexto(text) {
     return text
@@ -12,21 +15,23 @@ function normalTexto(text) {
         .trim();
 }
 
-// Limpa os pratos escolhidos e o campo do nome
+
 function cleanCard() {
     areaCh.innerHTML = "";
     pratChoosen = [];
-
-    document.getElementById("nomeCardapio").value = "";
+    campoNomeCard.value = "";
 }
 
-// Adiciona um prato ao cardápio
-function addPrato(prato) {
-    const aEscolhido = pratChoosen.some(receita =>
-        normalTexto(receita.nome) === normalTexto(prato.nome)
-    );
+// Cancela edição e volta modo criar
+function cancelarEdicao() {
+    cardapioEditar = null;
+    cleanCard();
+    bCriar.textContent = "Criar";
+}
 
-    if (aEscolhido) {
+// Adiciona um prato à seleção
+function addPrato(prato) {
+    if (jaEscolhido(prato)) {
         return;
     }
 
@@ -50,10 +55,11 @@ function addPrato(prato) {
 
     btnDel.addEventListener("click", evento => {
         evento.stopPropagation();
-        
-        pratChoosen = pratChoosen.filter(receita => 
+
+        pratChoosen = pratChoosen.filter(receita =>
             receita.id !== prato.id
         );
+
         item.remove();
 
         exibePratos(findPratos.value);
@@ -66,15 +72,35 @@ function addPrato(prato) {
     areaCh.appendChild(item);
 }
 
+
 function jaEscolhido(prato) {
     return pratChoosen.some(receita =>
         normalTexto(receita.nome) === normalTexto(prato.nome)
     );
 }
 
-// Cria o cardápio
+// Inicia editar cardápio
+function editarCard(cardapio) {
+    cardapioEditar = cardapio.id;
+
+    cleanCard();
+
+    campoNomeCard.value = cardapio.nome;
+
+    (cardapio.pratos || []).forEach(prato => {
+        addPrato(prato);
+    });
+
+    bCriar.textContent = "Salvar alterações";
+
+    exibePratos(findPratos.value);
+
+    campoNomeCard.focus();
+}
+
+// Criar ou editar cardápio
 bCriar.addEventListener("click", async () => {
-    const nome = document.getElementById("nomeCardapio").value.trim();
+    const nome = campoNomeCard.value.trim();
 
     if (!nome) {
         alert("Nomeie o cardápio.");
@@ -86,44 +112,57 @@ bCriar.addEventListener("click", async () => {
         return;
     }
 
+    const editar = cardapioEditar !== null;
+
     try {
-        const anwser = await fetch("/api/cardapios", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            credentials: "include",
-            body: JSON.stringify({
-                nome,
-                pratos: pratChoosen
-            })
-        });
+        const resposta = await fetch(
+            editar
+                ? `/api/cardapios/${cardapioEditar}`
+                : "/api/cardapios",
+            {
+                method: editar ? "PUT" : "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    nome,
+                    pratos: pratChoosen
+                })
+            }
+        );
 
-        const dadosCard = await anwser.json();
+        const dados = await resposta.json();
 
-        if (!anwser.ok) {
-            alert(dadosCard.erro || "Não foi possível criar o cardápio.");
+        if (!resposta.ok) {
+            alert(
+                dados.erro ||
+                (editar
+                    ? "Não foi possível atualizar o cardápio."
+                    : "Não foi possível criar o cardápio.")
+            );
             return;
         }
 
-        console.log("Cardápio criado com sucesso!");
-
         await carregarCardapios();
-        
+
         const msg = document.createElement("div");
-        msg.textContent = "Cardápio criado com sucesso!";
+        msg.textContent = editar
+            ? "Cardápio atualizado com sucesso!"
+            : "Cardápio criado com sucesso!";
+
         msg.classList.add("mens-sucesso");
 
-        document.body.appendChild(msg);   
-        
-        setTimeout(() =>{
+        document.body.appendChild(msg);
+
+        setTimeout(() => {
             msg.remove();
         }, 700);
 
-        cleanCard();
+        cancelarEdicao();
 
     } catch (erro) {
-        console.error("Erro ao criar cardápio:", erro);
+        console.error("Erro ao salvar cardápio:", erro);
         alert(erro.message);
     }
 });
@@ -180,35 +219,51 @@ function exibeCard(cardapios) {
 
             lista.appendChild(linha);
         });
+        const botoes = document.createElement("div");
+        botoes.classList.add("card-buttons");
 
+        // Botão editar
+        const btnEdit = document.createElement("button");
+        btnEdit.classList.add("btn-ed");
+        btnEdit.textContent = "Editar";
+
+        btnEdit.addEventListener("click", () => {
+            editarCard(cardapio);
+        });
+
+        // Botão excluir
         const deleB = document.createElement("button");
-        deleB.classList.add("btn-exc")
+        deleB.classList.add("btn-exc");
         deleB.textContent = "Excluir";
 
         deleB.addEventListener("click", () => {
             excluirCard(cardapio.id);
         });
 
+        botoes.appendChild(btnEdit);
+        botoes.appendChild(deleB);
+
         item.appendChild(nome);
         item.appendChild(lista);
-        item.appendChild(deleB);
+        item.appendChild(botoes);
 
         pnnCardapios.appendChild(item);
     });
 }
 
-// Busca os cardápios salvos
+// Carrega cardápios
 async function carregarCardapios() {
     try {
-        const anwser = await fetch("/api/cardapios", {
+        const resposta = await fetch("/api/cardapios", {
             credentials: "include"
         });
 
-        if (!anwser.ok) {
+        if (!resposta.ok) {
             throw new Error("Não foi possível carregar os cardápios.");
         }
 
-        const cardapios = await anwser.json();
+        const cardapios = await resposta.json();
+
         exibeCard(cardapios);
 
     } catch (erro) {
@@ -216,6 +271,7 @@ async function carregarCardapios() {
     }
 }
 
+// Exclui cardápio
 async function excluirCard(id) {
     const confirmar = window.confirm("Deseja excluir esse Cardápio?");
 
@@ -232,10 +288,16 @@ async function excluirCard(id) {
         const dados = await resposta.json();
 
         if (!resposta.ok) {
-            throw new Error(dados.erro || "Não foi possível excluir o cardápio.");
+            throw new Error(
+                dados.erro || "Não foi possível excluir o cardápio."
+            );
         }
 
         alert("Cardápio excluído com sucesso!");
+
+        if (cardapioEditar === id) {
+            cancelarEdicao();
+        }
 
         await carregarCardapios();
 
